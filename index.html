@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solar System Explorer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&amp;family=Exo+2:wght@300;400;600&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    
+    .space-bg {
+      background: radial-gradient(ellipse at center, #0a0a1a 0%, #000005 100%);
+      position: relative;
+    }
+    
+    .stars {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    
+    .star {
+      position: absolute;
+      background: white;
+      border-radius: 50%;
+      animation: twinkle 3s infinite;
+    }
+    
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 1; }
+    }
+    
+    .planet {
+      position: absolute;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      transform-style: preserve-3d;
+    }
+    
+    .planet:hover {
+      transform: scale(1.1);
+    }
+    
+    .planet.selected {
+      box-shadow: 0 0 40px rgba(100, 200, 255, 0.8);
+    }
+    
+    .sun {
+      background: radial-gradient(circle at 30% 30%, #fff7e6, #ffcc00, #ff6600, #cc3300);
+      box-shadow: 0 0 100px #ff9900, 0 0 200px #ff6600, inset -20px -20px 40px rgba(255, 100, 0, 0.5);
+      animation: sunPulse 4s infinite ease-in-out;
+    }
+    
+    @keyframes sunPulse {
+      0%, 100% { box-shadow: 0 0 100px #ff9900, 0 0 200px #ff6600; }
+      50% { box-shadow: 0 0 120px #ffaa00, 0 0 240px #ff7700; }
+    }
+    
+    .earth {
+      background: radial-gradient(circle at 30% 30%, #87ceeb, #228b22, #1e90ff, #006400);
+      box-shadow: inset -15px -15px 30px rgba(0, 0, 0, 0.4), 0 0 20px rgba(100, 150, 255, 0.3);
+    }
+    
+    .moon {
+      background: radial-gradient(circle at 30% 30%, #f5f5f5, #c0c0c0, #808080);
+      box-shadow: inset -8px -8px 20px rgba(0, 0, 0, 0.5);
+    }
+    
+    .mars {
+      background: radial-gradient(circle at 30% 30%, #ffb366, #cc4400, #993300);
+      box-shadow: inset -12px -12px 25px rgba(0, 0, 0, 0.4), 0 0 15px rgba(255, 100, 50, 0.2);
+    }
+    
+    .orbit-path {
+      position: absolute;
+      border: 1px dashed rgba(100, 150, 255, 0.2);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    
+    .orbit-path.highlighted {
+      border-color: rgba(100, 200, 255, 0.5);
+      border-width: 2px;
+    }
+    
+    .info-panel {
+      background: linear-gradient(135deg, rgba(10, 20, 40, 0.95), rgba(5, 10, 30, 0.98));
+      border: 1px solid rgba(100, 150, 255, 0.3);
+      backdrop-filter: blur(10px);
+    }
+    
+    .stat-bar {
+      background: rgba(100, 150, 255, 0.2);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    
+    .stat-fill {
+      background: linear-gradient(90deg, #4facfe, #00f2fe);
+      height: 100%;
+      transition: width 0.5s ease;
+    }
+    
+    .control-btn {
+      background: linear-gradient(135deg, rgba(30, 50, 80, 0.9), rgba(20, 30, 50, 0.95));
+      border: 1px solid rgba(100, 150, 255, 0.4);
+      transition: all 0.2s ease;
+    }
+    
+    .control-btn:hover {
+      background: linear-gradient(135deg, rgba(50, 80, 120, 0.9), rgba(30, 50, 80, 0.95));
+      border-color: rgba(100, 200, 255, 0.6);
+      transform: translateY(-2px);
+    }
+    
+    .control-btn:active {
+      transform: translateY(0);
+    }
+    
+    .distance-line {
+      position: absolute;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #4facfe, transparent);
+      transform-origin: left center;
+      pointer-events: none;
+    }
+    
+    .distance-label {
+      position: absolute;
+      background: rgba(10, 20, 40, 0.9);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      color: #4facfe;
+      white-space: nowrap;
+    }
+    
+    .tooltip {
+      position: absolute;
+      background: rgba(10, 20, 40, 0.95);
+      border: 1px solid rgba(100, 150, 255, 0.5);
+      padding: 8px 12px;
+      border-radius: 8px;
+      pointer-events: none;
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    
+    .tooltip.visible {
+      opacity: 1;
+    }
+    
+    .speed-indicator {
+      position: absolute;
+      font-size: 10px;
+      color: rgba(100, 200, 255, 0.7);
+      pointer-events: none;
+    }
+    
+    .fact-bubble {
+      animation: fadeInUp 0.5s ease;
+    }
+    
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .glow-text {
+      text-shadow: 0 0 10px rgba(100, 200, 255, 0.5);
+    }
+    
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: rgba(100, 150, 255, 0.2);
+      border-radius: 4px;
+      height: 6px;
+    }
+    
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      background: linear-gradient(135deg, #4facfe, #00f2fe);
+      border-radius: 50%;
+      cursor: pointer;
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="app" class="space-bg h-full w-full relative overflow-hidden" style="font-family: 'Exo 2', sans-serif;"><!-- Stars Background -->
+   <div class="stars" id="stars"></div><!-- Main Title -->
+   <div class="absolute top-4 left-1/2 transform -translate-x-1/2 z-20 text-center">
+    <h1 id="main-title" class="text-3xl md:text-4xl font-bold glow-text" style="font-family: 'Orbitron', sans-serif; color: #4facfe;">Solar System Explorer</h1>
+    <p class="text-sm text-blue-300 opacity-70 mt-1">Click planets to learn • Drag to explore • Scroll to zoom</p>
+   </div><!-- Solar System Container -->
+   <div id="solar-system" class="absolute" style="transform-origin: center center;"><!-- Orbit Paths -->
+    <div id="earth-orbit" class="orbit-path"></div>
+    <div id="moon-orbit" class="orbit-path"></div>
+    <div id="mars-orbit" class="orbit-path"></div><!-- Sun -->
+    <div id="sun" class="planet sun" data-body="sun">
+     <div class="speed-indicator" id="sun-speed"></div>
+    </div><!-- Earth -->
+    <div id="earth" class="planet earth" data-body="earth">
+     <div class="speed-indicator" id="earth-speed"></div>
+    </div><!-- Moon -->
+    <div id="moon" class="planet moon" data-body="moon">
+     <div class="speed-indicator" id="moon-speed"></div>
+    </div><!-- Mars -->
+    <div id="mars" class="planet mars" data-body="mars">
+     <div class="speed-indicator" id="mars-speed"></div>
+    </div><!-- Distance Lines Container -->
+    <div id="distance-lines"></div>
+   </div><!-- Tooltip -->
+   <div id="tooltip" class="tooltip">
+    <div class="text-xs text-blue-300" id="tooltip-content"></div>
+   </div><!-- Info Panel -->
+   <div id="info-panel" class="info-panel absolute top-24 right-4 w-72 rounded-xl p-4 z-30 hidden">
+    <div class="flex justify-between items-center mb-3">
+     <h2 id="info-panel-title" class="text-lg font-bold" style="font-family: 'Orbitron', sans-serif; color: #4facfe;">Celestial Body Info</h2><button id="close-info" class="text-blue-400 hover:text-blue-200 text-xl">×</button>
+    </div>
+    <div id="info-content"></div>
+   </div><!-- Educational Overlay -->
+   <div id="edu-overlay" class="absolute bottom-24 left-4 right-4 md:left-auto md:right-4 md:w-80 info-panel rounded-xl p-4 z-30">
+    <h3 class="text-sm font-bold mb-2" style="font-family: 'Orbitron', sans-serif; color: #00f2fe;">🔭 Did You Know?</h3>
+    <p id="fact-text" class="text-xs text-blue-200 fact-bubble">Light from the Sun takes about 8 minutes and 20 seconds to reach Earth, traveling at 299,792 km/s!</p><button id="next-fact" class="mt-2 text-xs text-blue-400 hover:text-blue-200 underline">Show another fact →</button>
+   </div><!-- Control Panel -->
+   <div class="absolute bottom-4 left-4 right-4 md:left-1/2 md:transform md:-translate-x-1/2 md:w-auto info-panel rounded-xl p-3 z-30">
+    <div class="flex flex-wrap items-center justify-center gap-3"><!-- Time Controls -->
+     <div class="flex items-center gap-2"><span class="text-xs text-blue-300">Time:</span> <button id="pause-btn" class="control-btn px-3 py-1 rounded text-xs text-blue-200">⏸ Pause</button> <input type="range" id="speed-slider" min="0.1" max="5" step="0.1" value="1" class="w-20"> <span id="speed-value" class="text-xs text-blue-300 w-12">1.0x</span>
+     </div><!-- View Controls -->
+     <div class="flex items-center gap-2"><button id="show-orbits" class="control-btn px-3 py-1 rounded text-xs text-blue-200">🔵 Orbits</button> <button id="show-distances" class="control-btn px-3 py-1 rounded text-xs text-blue-200">📏 Distances</button> <button id="reset-view" class="control-btn px-3 py-1 rounded text-xs text-blue-200">🎯 Reset</button>
+     </div><!-- Quick Nav -->
+     <div class="flex items-center gap-1"><span class="text-xs text-blue-300">Go to:</span> <button class="control-btn px-2 py-1 rounded text-xs text-yellow-300 nav-btn" data-target="sun">☀️</button> <button class="control-btn px-2 py-1 rounded text-xs text-blue-300 nav-btn" data-target="earth">🌍</button> <button class="control-btn px-2 py-1 rounded text-xs text-gray-300 nav-btn" data-target="moon">🌙</button> <button class="control-btn px-2 py-1 rounded text-xs text-red-300 nav-btn" data-target="mars">🔴</button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Configuration
+    const defaultConfig = {
+      main_title: 'Solar System Explorer',
+      info_panel_title: 'Celestial Body Info'
+    };
+    
+    // Celestial body data
+    const celestialData = {
+      sun: {
+        name: 'The Sun',
+        emoji: '☀️',
+        type: 'Star',
+        diameter: '1,392,700 km',
+        mass: '1.989 × 10³⁰ kg',
+        temperature: '5,500°C (surface)',
+        description: 'Our Sun is a G-type main-sequence star at the center of our solar system. It contains 99.86% of the total mass of the entire solar system!',
+        orbitalPeriod: 'N/A (center)',
+        distanceFromSun: '0 km',
+        gravity: '274 m/s²',
+        facts: [
+          'The Sun rotates once every 25-35 days',
+          'Over 1 million Earths could fit inside the Sun',
+          'The Sun is about 4.6 billion years old'
+        ]
+      },
+      earth: {
+        name: 'Earth',
+        emoji: '🌍',
+        type: 'Terrestrial Planet',
+        diameter: '12,742 km',
+        mass: '5.97 × 10²⁴ kg',
+        temperature: '15°C (average)',
+        description: 'Earth is the third planet from the Sun and the only known planet to harbor life. It has liquid water on its surface and a protective atmosphere.',
+        orbitalPeriod: '365.25 days',
+        distanceFromSun: '149.6 million km (1 AU)',
+        gravity: '9.8 m/s²',
+        orbitalSpeed: '29.78 km/s',
+        facts: [
+          'Earth is the densest planet in our solar system',
+          'A day on Earth is getting longer by 1.4ms per century',
+          'Earth\'s magnetic field protects us from solar radiation'
+        ]
+      },
+      moon: {
+        name: 'The Moon',
+        emoji: '🌙',
+        type: 'Natural Satellite',
+        diameter: '3,474 km',
+        mass: '7.35 × 10²² kg',
+        temperature: '-233°C to 123°C',
+        description: 'Our Moon is Earth\'s only natural satellite. It\'s the fifth largest moon in the solar system and significantly affects Earth\'s tides.',
+        orbitalPeriod: '27.3 days (around Earth)',
+        distanceFromSun: '149.6 million km (with Earth)',
+        distanceFromEarth: '384,400 km',
+        gravity: '1.62 m/s²',
+        orbitalSpeed: '1.022 km/s',
+        facts: [
+          'The Moon is slowly drifting away from Earth at 3.8cm/year',
+          'The same side of the Moon always faces Earth',
+          'Footprints on the Moon will last millions of years'
+        ]
+      },
+      mars: {
+        name: 'Mars',
+        emoji: '🔴',
+        type: 'Terrestrial Planet',
+        diameter: '6,779 km',
+        mass: '6.42 × 10²³ kg',
+        temperature: '-60°C (average)',
+        description: 'Mars is the fourth planet from the Sun, known as the "Red Planet" due to iron oxide on its surface. It has the largest volcano in the solar system!',
+        orbitalPeriod: '687 days',
+        distanceFromSun: '227.9 million km (1.52 AU)',
+        gravity: '3.72 m/s²',
+        orbitalSpeed: '24.07 km/s',
+        facts: [
+          'Mars has the largest volcano: Olympus Mons (22km high)',
+          'A day on Mars is only 40 minutes longer than Earth\'s',
+          'Mars has two small moons: Phobos and Deimos'
+        ]
+      }
+    };
+    
+    const educationalFacts = [
+      'Light from the Sun takes about 8 minutes and 20 seconds to reach Earth, traveling at 299,792 km/s!',
+      'Orbital velocity keeps planets in orbit - they\'re constantly "falling" towards the Sun but moving fast enough sideways to miss it!',
+      'The Moon\'s gravity causes tides on Earth. High tide occurs on both the side facing the Moon AND the opposite side!',
+      'Mars appears red because its surface is covered in iron oxide - basically rust!',
+      'Kepler\'s laws: Planets move faster when closer to the Sun and slower when farther away.',
+      'The distance from Earth to the Sun (1 AU) is used as a standard measurement in astronomy.',
+      'If the Sun were the size of a basketball, Earth would be a small bead 26 meters away!',
+      'Gravity follows the inverse square law - double the distance, quarter the gravitational pull.',
+      'The Moon is gradually slowing Earth\'s rotation, making days longer by about 2.3 milliseconds per century.',
+      'Mars has seasons like Earth because its axis is tilted at a similar angle (25° vs Earth\'s 23.5°).'
+    ];
+    
+    // State
+    let state = {
+      paused: false,
+      timeScale: 1,
+      showOrbits: true,
+      showDistances: false,
+      selectedBody: null,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      isDragging: false,
+      lastMouseX: 0,
+      lastMouseY: 0,
+      time: 0,
+      currentFactIndex: 0
+    };
+    
+    // Scale factors (for visualization - not to actual scale!)
+    const scale = {
+      sunSize: 80,
+      earthSize: 30,
+      moonSize: 12,
+      marsSize: 22,
+      earthOrbit: 200,
+      moonOrbit: 50,
+      marsOrbit: 320
+    };
+    
+    // DOM Elements
+    const solarSystem = document.getElementById('solar-system');
+    const sun = document.getElementById('sun');
+    const earth = document.getElementById('earth');
+    const moon = document.getElementById('moon');
+    const mars = document.getElementById('mars');
+    const earthOrbit = document.getElementById('earth-orbit');
+    const moonOrbit = document.getElementById('moon-orbit');
+    const marsOrbit = document.getElementById('mars-orbit');
+    const infoPanel = document.getElementById('info-panel');
+    const infoContent = document.getElementById('info-content');
+    const tooltip = document.getElementById('tooltip');
+    const tooltipContent = document.getElementById('tooltip-content');
+    const distanceLines = document.getElementById('distance-lines');
+    
+    // Initialize stars
+    function createStars() {
+      const starsContainer = document.getElementById('stars');
+      starsContainer.innerHTML = '';
+      for (let i = 0; i < 200; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.style.left = Math.random() * 100 + '%';
+        star.style.top = Math.random() * 100 + '%';
+        star.style.width = star.style.height = (Math.random() * 2 + 1) + 'px';
+        star.style.animationDelay = Math.random() * 3 + 's';
+        starsContainer.appendChild(star);
+      }
+    }
+    
+    // Position celestial bodies
+    function positionBodies() {
+      const centerX = window.innerWidth / 2 + state.panX;
+      const centerY = window.innerHeight / 2 + state.panY;
+      
+      // Apply zoom
+      const z = state.zoom;
+      
+      // Sun position (center)
+      sun.style.width = sun.style.height = (scale.sunSize * z) + 'px';
+      sun.style.left = (centerX - scale.sunSize * z / 2) + 'px';
+      sun.style.top = (centerY - scale.sunSize * z / 2) + 'px';
+      
+      // Earth orbit
+      const earthAngle = state.time * 0.001; // ~1 year = 365 units
+      const earthX = Math.cos(earthAngle) * scale.earthOrbit * z;
+      const earthY = Math.sin(earthAngle) * scale.earthOrbit * z * 0.9; // Slight ellipse
+      
+      earth.style.width = earth.style.height = (scale.earthSize * z) + 'px';
+      earth.style.left = (centerX + earthX - scale.earthSize * z / 2) + 'px';
+      earth.style.top = (centerY + earthY - scale.earthSize * z / 2) + 'px';
+      
+      // Earth orbit path
+      earthOrbit.style.width = earthOrbit.style.height = (scale.earthOrbit * 2 * z) + 'px';
+      earthOrbit.style.left = (centerX - scale.earthOrbit * z) + 'px';
+      earthOrbit.style.top = (centerY - scale.earthOrbit * z * 0.9) + 'px';
+      earthOrbit.style.transform = 'scaleY(0.9)';
+      
+      // Moon orbit (around Earth)
+      const moonAngle = state.time * 0.013; // ~27 days
+      const moonX = earthX + Math.cos(moonAngle) * scale.moonOrbit * z;
+      const moonY = earthY + Math.sin(moonAngle) * scale.moonOrbit * z;
+      
+      moon.style.width = moon.style.height = (scale.moonSize * z) + 'px';
+      moon.style.left = (centerX + moonX - scale.moonSize * z / 2) + 'px';
+      moon.style.top = (centerY + moonY - scale.moonSize * z / 2) + 'px';
+      
+      // Moon orbit path (follows Earth)
+      moonOrbit.style.width = moonOrbit.style.height = (scale.moonOrbit * 2 * z) + 'px';
+      moonOrbit.style.left = (centerX + earthX - scale.moonOrbit * z) + 'px';
+      moonOrbit.style.top = (centerY + earthY - scale.moonOrbit * z) + 'px';
+      
+      // Mars orbit
+      const marsAngle = state.time * 0.00053; // ~687 days
+      const marsX = Math.cos(marsAngle) * scale.marsOrbit * z;
+      const marsY = Math.sin(marsAngle) * scale.marsOrbit * z * 0.95;
+      
+      mars.style.width = mars.style.height = (scale.marsSize * z) + 'px';
+      mars.style.left = (centerX + marsX - scale.marsSize * z / 2) + 'px';
+      mars.style.top = (centerY + marsY - scale.marsSize * z / 2) + 'px';
+      
+      // Mars orbit path
+      marsOrbit.style.width = marsOrbit.style.height = (scale.marsOrbit * 2 * z) + 'px';
+      marsOrbit.style.left = (centerX - scale.marsOrbit * z) + 'px';
+      marsOrbit.style.top = (centerY - scale.marsOrbit * z * 0.95) + 'px';
+      marsOrbit.style.transform = 'scaleY(0.95)';
+      
+      // Update orbit visibility
+      [earthOrbit, moonOrbit, marsOrbit].forEach(orbit => {
+        orbit.style.display = state.showOrbits ? 'block' : 'none';
+      });
+      
+      // Update distance lines if enabled
+      if (state.showDistances) {
+        updateDistanceLines(centerX, centerY, earthX, earthY, marsX, marsY, z);
+      }
+      
+      // Update orbital speed indicators
+      updateSpeedIndicators();
+    }
+    
+    function updateDistanceLines(centerX, centerY, earthX, earthY, marsX, marsY, z) {
+      distanceLines.innerHTML = '';
+      
+      // Sun to Earth
+      createDistanceLine(centerX, centerY, centerX + earthX, centerY + earthY, '1 AU (149.6M km)');
+      
+      // Sun to Mars
+      createDistanceLine(centerX, centerY, centerX + marsX, centerY + marsY, '1.52 AU (227.9M km)');
+      
+      // Earth to Moon
+      const moonAngle = state.time * 0.013;
+      const moonX = earthX + Math.cos(moonAngle) * scale.moonOrbit * z;
+      const moonY = earthY + Math.sin(moonAngle) * scale.moonOrbit * z;
+      createDistanceLine(centerX + earthX, centerY + earthY, centerX + moonX, centerY + moonY, '384,400 km');
+    }
+    
+    function createDistanceLine(x1, y1, x2, y2, label) {
+      const line = document.createElement('div');
+      line.className = 'distance-line';
+      
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const length = Math.sqrt(dx * dx + dy * dy);
+      const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+      
+      line.style.left = x1 + 'px';
+      line.style.top = y1 + 'px';
+      line.style.width = length + 'px';
+      line.style.transform = `rotate(${angle}deg)`;
+      
+      const labelEl = document.createElement('div');
+      labelEl.className = 'distance-label';
+      labelEl.textContent = label;
+      labelEl.style.left = (x1 + x2) / 2 + 'px';
+      labelEl.style.top = (y1 + y2) / 2 - 20 + 'px';
+      labelEl.style.transform = 'translateX(-50%)';
+      
+      distanceLines.appendChild(line);
+      distanceLines.appendChild(labelEl);
+    }
+    
+    function updateSpeedIndicators() {
+      // Show current orbital speeds
+      const earthSpeed = document.getElementById('earth-speed');
+      const moonSpeed = document.getElementById('moon-speed');
+      const marsSpeed = document.getElementById('mars-speed');
+      
+      if (state.timeScale > 0 && !state.paused) {
+        earthSpeed.textContent = '29.78 km/s';
+        moonSpeed.textContent = '1.02 km/s';
+        marsSpeed.textContent = '24.07 km/s';
+      } else {
+        earthSpeed.textContent = '';
+        moonSpeed.textContent = '';
+        marsSpeed.textContent = '';
+      }
+    }
+    
+    // Show info panel for selected body
+    function showBodyInfo(bodyId) {
+      const data = celestialData[bodyId];
+      if (!data) return;
+      
+      state.selectedBody = bodyId;
+      
+      // Highlight selected planet
+      document.querySelectorAll('.planet').forEach(p => p.classList.remove('selected'));
+      document.getElementById(bodyId).classList.add('selected');
+      
+      // Highlight orbit
+      document.querySelectorAll('.orbit-path').forEach(o => o.classList.remove('highlighted'));
+      const orbitEl = document.getElementById(bodyId + '-orbit');
+      if (orbitEl) orbitEl.classList.add('highlighted');
+      
+      infoContent.innerHTML = `
+        <div class="mb-3">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-2xl">${data.emoji}</span>
+            <div>
+              <div class="text-white font-bold">${data.name}</div>
+              <div class="text-xs text-blue-400">${data.type}</div>
+            </div>
+          </div>
+          <p class="text-xs text-blue-200 mb-3">${data.description}</p>
+        </div>
+        
+        <div class="space-y-2 text-xs">
+          <div class="flex justify-between">
+            <span class="text-blue-400">Diameter:</span>
+            <span class="text-white">${data.diameter}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-blue-400">Mass:</span>
+            <span class="text-white">${data.mass}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-blue-400">Temperature:</span>
+            <span class="text-white">${data.temperature}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-blue-400">Surface Gravity:</span>
+            <span class="text-white">${data.gravity}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-blue-400">Orbital Period:</span>
+            <span class="text-white">${data.orbitalPeriod}</span>
+          </div>
+          ${data.orbitalSpeed ? `
+          <div class="flex justify-between">
+            <span class="text-blue-400">Orbital Speed:</span>
+            <span class="text-white">${data.orbitalSpeed}</span>
+          </div>
+          ` : ''}
+        </div>
+        
+        <div class="mt-3 pt-3 border-t border-blue-800">
+          <div class="text-xs text-blue-400 mb-1">💡 Quick Facts:</div>
+          <ul class="text-xs text-blue-200 space-y-1">
+            ${data.facts.map(f => `<li>• ${f}</li>`).join('')}
+          </ul>
+        </div>
+        
+        ${bodyId !== 'sun' ? `
+        <div class="mt-3">
+          <div class="text-xs text-blue-400 mb-1">Distance from Sun:</div>
+          <div class="stat-bar h-2">
+            <div class="stat-fill" style="width: ${bodyId === 'earth' ? '66' : bodyId === 'moon' ? '66' : '100'}%"></div>
+          </div>
+          <div class="text-xs text-white mt-1">${data.distanceFromSun}</div>
+        </div>
+        ` : ''}
+      `;
+      
+      infoPanel.classList.remove('hidden');
+    }
+    
+    // Close info panel
+    document.getElementById('close-info').addEventListener('click', () => {
+      infoPanel.classList.add('hidden');
+      state.selectedBody = null;
+      document.querySelectorAll('.planet').forEach(p => p.classList.remove('selected'));
+      document.querySelectorAll('.orbit-path').forEach(o => o.classList.remove('highlighted'));
+    });
+    
+    // Planet click handlers
+    document.querySelectorAll('.planet').forEach(planet => {
+      planet.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showBodyInfo(planet.dataset.body);
+      });
+      
+      // Tooltip on hover
+      planet.addEventListener('mouseenter', (e) => {
+        const data = celestialData[planet.dataset.body];
+        tooltipContent.innerHTML = `<strong>${data.name}</strong><br>${data.type}`;
+        tooltip.classList.add('visible');
+      });
+      
+      planet.addEventListener('mousemove', (e) => {
+        tooltip.style.left = (e.clientX + 15) + 'px';
+        tooltip.style.top = (e.clientY + 15) + 'px';
+      });
+      
+      planet.addEventListener('mouseleave', () => {
+        tooltip.classList.remove('visible');
+      });
+    });
+    
+    // Navigation buttons
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.target;
+        showBodyInfo(target);
+        
+        // Center on the selected body
+        const el = document.getElementById(target);
+        const rect = el.getBoundingClientRect();
+        const centerX = window.innerWidth / 2;
+        const centerY = window.innerHeight / 2;
+        
+        state.panX += centerX - (rect.left + rect.width / 2);
+        state.panY += centerY - (rect.top + rect.height / 2);
+        
+        positionBodies();
+      });
+    });
+    
+    // Control panel handlers
+    document.getElementById('pause-btn').addEventListener('click', function() {
+      state.paused = !state.paused;
+      this.textContent = state.paused ? '▶ Play' : '⏸ Pause';
+    });
+    
+    document.getElementById('speed-slider').addEventListener('input', function() {
+      state.timeScale = parseFloat(this.value);
+      document.getElementById('speed-value').textContent = state.timeScale.toFixed(1) + 'x';
+    });
+    
+    document.getElementById('show-orbits').addEventListener('click', function() {
+      state.showOrbits = !state.showOrbits;
+      this.style.opacity = state.showOrbits ? '1' : '0.5';
+      positionBodies();
+    });
+    
+    document.getElementById('show-distances').addEventListener('click', function() {
+      state.showDistances = !state.showDistances;
+      this.style.opacity = state.showDistances ? '1' : '0.5';
+      if (!state.showDistances) {
+        distanceLines.innerHTML = '';
+      }
+      positionBodies();
+    });
+    
+    document.getElementById('reset-view').addEventListener('click', () => {
+      state.zoom = 1;
+      state.panX = 0;
+      state.panY = 0;
+      positionBodies();
+    });
+    
+    // Educational facts
+    document.getElementById('next-fact').addEventListener('click', () => {
+      state.currentFactIndex = (state.currentFactIndex + 1) % educationalFacts.length;
+      const factText = document.getElementById('fact-text');
+      factText.style.opacity = '0';
+      setTimeout(() => {
+        factText.textContent = educationalFacts[state.currentFactIndex];
+        factText.style.opacity = '1';
+      }, 200);
+    });
+    
+    // Mouse/touch controls for panning and zooming
+    const app = document.getElementById('app');
+    
+    app.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.planet, .info-panel, .control-btn, button, input')) return;
+      state.isDragging = true;
+      state.lastMouseX = e.clientX;
+      state.lastMouseY = e.clientY;
+      app.style.cursor = 'grabbing';
+    });
+    
+    app.addEventListener('mousemove', (e) => {
+      if (!state.isDragging) return;
+      const dx = e.clientX - state.lastMouseX;
+      const dy = e.clientY - state.lastMouseY;
+      state.panX += dx;
+      state.panY += dy;
+      state.lastMouseX = e.clientX;
+      state.lastMouseY = e.clientY;
+      positionBodies();
+    });
+    
+    app.addEventListener('mouseup', () => {
+      state.isDragging = false;
+      app.style.cursor = 'default';
+    });
+    
+    app.addEventListener('mouseleave', () => {
+      state.isDragging = false;
+      app.style.cursor = 'default';
+    });
+    
+    // Zoom with scroll
+    app.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomSpeed = 0.001;
+      state.zoom = Math.max(0.3, Math.min(3, state.zoom - e.deltaY * zoomSpeed));
+      positionBodies();
+    }, { passive: false });
+    
+    // Touch support
+    let lastTouchDist = 0;
+    
+    app.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        state.isDragging = true;
+        state.lastMouseX = e.touches[0].clientX;
+        state.lastMouseY = e.touches[0].clientY;
+      } else if (e.touches.length === 2) {
+        lastTouchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    });
+    
+    app.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1 && state.isDragging) {
+        const dx = e.touches[0].clientX - state.lastMouseX;
+        const dy = e.touches[0].clientY - state.lastMouseY;
+        state.panX += dx;
+        state.panY += dy;
+        state.lastMouseX = e.touches[0].clientX;
+        state.lastMouseY = e.touches[0].clientY;
+        positionBodies();
+      } else if (e.touches.length === 2) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (lastTouchDist > 0) {
+          const scale = dist / lastTouchDist;
+          state.zoom = Math.max(0.3, Math.min(3, state.zoom * scale));
+          positionBodies();
+        }
+        lastTouchDist = dist;
+      }
+    }, { passive: false });
+    
+    app.addEventListener('touchend', () => {
+      state.isDragging = false;
+      lastTouchDist = 0;
+    });
+    
+    // Animation loop
+    function animate() {
+      if (!state.paused) {
+        state.time += state.timeScale;
+      }
+      positionBodies();
+      requestAnimationFrame(animate);
+    }
+    
+    // Element SDK Integration
+    function onConfigChange(config) {
+      document.getElementById('main-title').textContent = config.main_title || defaultConfig.main_title;
+      document.getElementById('info-panel-title').textContent = config.info_panel_title || defaultConfig.info_panel_title;
+    }
+    
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['main_title', config.main_title || defaultConfig.main_title],
+          ['info_panel_title', config.info_panel_title || defaultConfig.info_panel_title]
+        ])
+      });
+    }
+    
+    // Initialize
+    createStars();
+    positionBodies();
+    animate();
+    onConfigChange(window.elementSdk?.config || defaultConfig);
+    
+    // Handle resize
+    window.addEventListener('resize', () => {
+      createStars();
+      positionBodies();
+    });
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d6e25f0c4e2e873',t:'MTc3MjU5ODY1My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
